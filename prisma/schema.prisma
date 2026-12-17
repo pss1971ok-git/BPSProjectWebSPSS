@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  BPS
+  DISKOMINFO
+  BAPPERIDA
+  LOKUS_PRIORITAS
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ScheduleCategory {
+  MONEV_SEMESTER
+  KAJIAN
+  MUSRENBANG
+  EPSS_INDICATOR
+  OTHER
+}
+
+enum ScheduleStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum EvidenceStatus {
+  NOT_SUBMITTED
+  SUBMITTED
+  VERIFIED
+  REJECTED
+}
+
+enum NotificationStatus {
+  SENT
+  FAILED
+}
+
+enum ContactGroup {
+  BPS
+  DISKOMINFO
+  BAPPERIDA
+  LOKUS_PRIORITAS
+}
+
+model User {
+  id                String               @id @default(cuid())
+  name              String               @db.VarChar(150)
+  email             String               @unique @db.VarChar(191)
+  passwordHash      String               @db.VarChar(255)
+  phone             String?              @db.VarChar(30)
+  role              UserRole
+  organizationName  String?              @db.VarChar(191)
+  status            UserStatus           @default(ACTIVE)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  assignedSchedules Schedule[]           @relation("AssignedSchedules")
+  submissions       EvidenceSubmission[]
+  @@index([role, status])
+  @@index([organizationName])
+}
+
+model EpssDomain {
+  id          String     @id @default(cuid())
+  name        String     @unique @db.VarChar(150)
+  slug        String     @unique @db.VarChar(100)
+  description String?    @db.Text
+  sortOrder   Int
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  whatsappDeviceId String?
+  schedules   Schedule[]
+  whatsappDevice WhatsappDevice? @relation(fields: [whatsappDeviceId], references: [id], onDelete: SetNull)
+  @@index([sortOrder])
+  @@index([whatsappDeviceId])
+}
+
+model Schedule {
+  id                 String               @id @default(cuid())
+  title              String               @db.VarChar(200)
+  description        String?              @db.Text
+  year               Int
+  semester           Int?
+  category           ScheduleCategory
+  status             ScheduleStatus       @default(DRAFT)
+  deadline           DateTime
+  reminderDays       Json
+  targetRole         UserRole
+  targetOrganization String?              @db.VarChar(191)
+  assignedUserId     String?
+  domainId           String?
+  whatsappDeviceId   String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  domain             EpssDomain?          @relation(fields: [domainId], references: [id], onDelete: SetNull)
+  assignedUser       User?                @relation("AssignedSchedules", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  whatsappDevice     WhatsappDevice?      @relation(fields: [whatsappDeviceId], references: [id], onDelete: SetNull)
+  requirements       EvidenceRequirement[]
+  submissions        EvidenceSubmission[]
+  notifications      NotificationLog[]
+  @@index([year, status, deadline])
+  @@index([targetRole, year])
+  @@index([domainId])
+  @@index([whatsappDeviceId])
+}
+
+model EvidenceRequirement {
+  id           String               @id @default(cuid())
+  scheduleId   String
+  documentType String               @db.VarChar(100)
+  description  String?              @db.Text
+  required     Boolean              @default(true)
+  sortOrder    Int
+  createdAt    DateTime             @default(now())
+  schedule     Schedule             @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  submissions  EvidenceSubmission[]
+  @@unique([scheduleId, documentType])
+  @@index([scheduleId, required])
+}
+
+model EvidenceSubmission {
+  id               String              @id @default(cuid())
+  scheduleId       String
+  requirementId    String
+  submittedById    String
+  status           EvidenceStatus      @default(NOT_SUBMITTED)
+  originalFilename String?             @db.VarChar(255)
+  storedFilename   String?             @db.VarChar(255)
+  mimeType         String?             @db.VarChar(100)
+  fileSize         Int?
+  driveFileId      String?             @db.VarChar(255)
+  driveWebViewLink String?             @db.Text
+  reviewerNote     String?             @db.Text
+  submittedAt      DateTime?
+  reviewedAt       DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  schedule         Schedule            @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  requirement      EvidenceRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  submittedBy      User                @relation(fields: [submittedById], references: [id], onDelete: Restrict)
+  @@unique([scheduleId, requirementId, submittedById])
+  @@index([status, submittedAt])
+  @@index([driveFileId])
+}
+
+model BroadcastContact {
+  id             String             @id @default(cuid())
+  name           String             @db.VarChar(150)
+  phone          String             @unique @db.VarChar(30)
+  group          ContactGroup
+  organization   String?            @db.VarChar(191)
+  active         Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  notifications  NotificationLog[]
+  @@index([group, active])
+}
+
+model WhatsappDevice {
+  id            String             @id @default(cuid())
+  namaSeksi     String             @unique @db.VarChar(150)
+  nomorWa       String             @unique @db.VarChar(30)
+  apiToken      String             @db.VarChar(255)
+  isActive      Boolean            @default(true)
+  isFallback    Boolean            @default(false)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  domains       EpssDomain[]
+  schedules     Schedule[]
+  notifications NotificationLog[]
+  @@index([isActive, isFallback])
+}
+
+model NotificationLog {
+  id         String            @id @default(cuid())
+  scheduleId String?
+  contactId  String?
+  deviceId   String?
+  status     NotificationStatus
+  deviceUsed String            @db.VarChar(180)
+  recipientPhone String        @db.VarChar(30)
+  message    String            @db.Text
+  provider   String?           @db.VarChar(80)
+  providerId String?           @db.VarChar(255)
+  rawResponse String?          @db.Text
+  error      String?           @db.Text
+  sentAt     DateTime          @default(now())
+  schedule   Schedule?         @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  contact    BroadcastContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  device     WhatsappDevice?   @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  @@index([scheduleId, sentAt])
+  @@index([contactId, status])
+  @@index([deviceId, sentAt])
+}
