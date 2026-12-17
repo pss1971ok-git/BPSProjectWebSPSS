@@ -91,3 +91,14 @@ export async function uploadEvidenceStream(input: {
     fileSize: response.data.size ? Number(response.data.size) : undefined,
   };
 }
+
+export async function deleteFile(fileId: string) {
+  const drive = getDriveClient();
+  try {
+    await drive.files.delete({ fileId, supportsAllDrives: true });
+  } catch (error) {
+    const responseStatus = typeof error === "object" && error !== null && "response" in error ? Number(((error as { response?: { status?: number } }).response)?.status) : undefined;
+    const code = typeof error === "object" && error !== null && "code" in error ? Number((error as { code?: number }).code) : responseStatus;
+    if (code !== 404) throw error;
+  }
+}

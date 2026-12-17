@@ -18,6 +18,20 @@ function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function normalizePhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("62")) return digits;
+  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+  if (digits.startsWith("8")) return `62${digits}`;
+  throw new Error("Nomor tujuan WhatsApp tidak valid.");
+}
+
+function maskPhone(phone: string) {
+  return phone.length > 4 ? `${phone.slice(0, 4)}${"*".repeat(Math.max(0, phone.length - 7))}${phone.slice(-3)}` : "***";
+}
+
+type FonnteResponse = { status?: boolean; reason?: string; id?: string; [key: string]: unknown };
+
 function roleToContactGroup(role: UserRole): ContactGroup {
   return role;
 }
@@ -33,19 +47,39 @@ async function getDevices(scheduleId: string) {
   return { schedule, primary: primary?.isActive ? primary : null, fallback };
 }
 
+export async function getReminderReadiness(scheduleId: string, role: UserRole) {
+  const { schedule, primary, fallback } = await getDevices(scheduleId);
+  const recipients = await getReminderRecipients(role);
+  const devices = [primary, fallback].filter((device, index, all): device is NonNullable<typeof device> => Boolean(device) && all.findIndex((candidate) => candidate?.id === device?.id) === index);
+  const hasConnectedToken = devices.some((device) => Boolean(device.apiToken?.trim() || process.env.WHATSAPP_API_TOKEN?.trim()));
+  return { schedule, recipients, devices, hasConnectedToken };
+}
+
 async function sendWithDevice(device: { id: string; namaSeksi: string; nomorWa: string; apiToken: string }, recipient: Recipient, message: string) {
-  const apiUrl = process.env.WHATSAPP_API_URL;
-  if (!apiUrl) throw new Error("WHATSAPP_API_URL belum dikonfigurasi.");
+  const apiUrl = process.env.WHATSAPP_API_URL || "https://api.fonnte.com/send";
+  const token = device.apiToken?.trim() || process.env.WHATSAPP_API_TOKEN?.trim();
+  if (!token) throw new Error("Token Fonnte belum dikonfigurasi pada perangkat atau environment.");
+  const target = normalizePhone(recipient.phone);
   const delay = randomDelaySeconds();
+  const body = new URLSearchParams({ target, message, delay: String(delay) });
+  console.info("[WhatsApp/Fonnte] sending", { target: maskPhone(target), device: device.namaSeksi, apiUrl });
   const response = await fetch(apiUrl, {
     method: "POST",
-    headers: { Authorization: device.apiToken, "Content-Type": "application/json" },
-    body: JSON.stringify({ target: recipient.phone, message, delay }),
+    headers: { Authorization: token, "Content-Type": "application/x-www-form-urlencoded" },
+    body,
     cache: "no-store",
   });
   const rawResponse = await response.text();
-  if (!response.ok) throw new Error(`WhatsApp gateway ${response.status}: ${rawResponse.slice(0, 300)}`);
-  return { rawResponse, delay };
+  let data: FonnteResponse;
+  try {
+    data = JSON.parse(rawResponse) as FonnteResponse;
+  } catch {
+    console.error("[WhatsApp/Fonnte] invalid JSON response", { target: maskPhone(target), httpStatus: response.status, rawResponse: rawResponse.slice(0, 500) });
+    throw new Error(`Respons Fonnte tidak valid (HTTP ${response.status}).`);
+  }
+  console.info("[WhatsApp/Fonnte] response", { target: maskPhone(target), httpStatus: response.status, response: data });
+  if (!response.ok || data.status !== true) throw new Error(data.reason || `Fonnte gagal mengirim pesan (HTTP ${response.status}).`);
+  return { rawResponse: JSON.stringify(data), delay, target };
 }
 
 export async function sendWhatsAppTest(input: { deviceId: string; phone: string; message: string }) {
@@ -60,7 +94,7 @@ export async function sendWhatsAppTest(input: { deviceId: string; phone: string;
         deviceId: device.id,
         status: NotificationStatus.SENT,
         deviceUsed: `${device.namaSeksi} (${device.nomorWa})`,
-        recipientPhone: input.phone,
+        recipientPhone: sent.target,
         message: input.message,
         provider: process.env.WHATSAPP_GATEWAY ?? "fonnte",
         rawResponse: sent.rawResponse,
@@ -73,7 +107,7 @@ export async function sendWhatsAppTest(input: { deviceId: string; phone: string;
         deviceId: device.id,
         status: NotificationStatus.FAILED,
         deviceUsed: `${device.namaSeksi} (${device.nomorWa})`,
-        recipientPhone: input.phone,
+        recipientPhone: normalizePhone(input.phone),
         message: input.message,
         provider: process.env.WHATSAPP_GATEWAY ?? "fonnte",
         error: error instanceof Error ? error.message : "Unknown gateway error",
@@ -102,7 +136,7 @@ export async function sendWhatsAppBroadcast(input: { scheduleId: string; recipie
             deviceId: device.id,
             status: NotificationStatus.SENT,
             deviceUsed: `${device.namaSeksi} (${device.nomorWa})`,
-            recipientPhone: recipient.phone,
+            recipientPhone: sent.target,
             message: input.message,
             provider: process.env.WHATSAPP_GATEWAY ?? "fonnte",
             rawResponse: sent.rawResponse,
@@ -119,7 +153,7 @@ export async function sendWhatsAppBroadcast(input: { scheduleId: string; recipie
             deviceId: device.id,
             status: NotificationStatus.FAILED,
             deviceUsed: `${device.namaSeksi} (${device.nomorWa})`,
-            recipientPhone: recipient.phone,
+            recipientPhone: normalizePhone(recipient.phone),
             message: input.message,
             provider: process.env.WHATSAPP_GATEWAY ?? "fonnte",
             error: error instanceof Error ? error.message : "Unknown gateway error",

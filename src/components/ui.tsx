@@ -1,7 +1,10 @@
 "use client";
 
-import { LoaderCircle, UploadCloud, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { FileSpreadsheet, FileText, FileType2, Image as ImageIcon, LoaderCircle, Trash2, UploadCloud, X } from "lucide-react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { requestJson } from "@/lib/client";
 
 export function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-label={title}>
@@ -20,17 +23,23 @@ export function LoadingSkeleton({ className = "h-24" }: { className?: string }) 
 
 export function EmptyState({ title, description }: { title: string; description: string }) { return <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center"><p className="font-semibold text-slate-800">{title}</p><p className="mt-2 text-sm text-slate-500">{description}</p></div>; }
 
-export function UploadDropzone({ accept, pending, onFile }: { accept?: string; pending?: boolean; onFile: (file: File) => void }) {
+export function UploadDropzone({ accept, pending, onFile, submission, onDeleted }: { accept?: string; pending?: boolean; onFile: (file: File) => Promise<void> | void; submission?: { id: string; status: string }; onDeleted?: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
-  function receive(file: File | undefined) { if (file) onFile(file); }
+  const [dragging, setDragging] = useState(false); const [stagedFile, setStagedFile] = useState<File | null>(null); const [submitting, setSubmitting] = useState(false); const [previewUrl, setPreviewUrl] = useState<string | null>(null); const previewUrlRef = useRef<string | null>(null);
+  useEffect(() => () => { if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current); }, []);
+  function clearStaged() { if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current); previewUrlRef.current = null; setPreviewUrl(null); setStagedFile(null); if (inputRef.current) inputRef.current.value = ""; }
+  function receive(file: File | undefined) { if (!file) return; if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current); const url = URL.createObjectURL(file); previewUrlRef.current = url; setPreviewUrl(url); setStagedFile(file); }
+  async function confirmUpload() { if (!stagedFile) return; setSubmitting(true); try { await onFile(stagedFile); clearStaged(); } finally { setSubmitting(false); } }
   return <div onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); receive(event.dataTransfer.files[0]); }} className={`rounded-xl border-2 border-dashed p-6 text-center transition ${dragging ? "border-blue-500 bg-blue-50" : "border-slate-300 hover:border-blue-400 hover:bg-slate-50"}`}>
-    <input ref={inputRef} type="file" accept={accept} className="sr-only" onChange={(event) => receive(event.target.files?.[0])} />
-    <UploadCloud className="mx-auto h-7 w-7 text-blue-600" />
-    <p className="mt-3 text-sm font-semibold text-slate-800">Tarik file ke sini atau pilih dari perangkat</p>
-    <p className="mt-1 text-xs text-slate-500">PDF, DOCX, XLSX, JPG, PNG. Maksimal 15 MB.</p>
-    <button type="button" onClick={() => inputRef.current?.click()} disabled={pending} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{pending && <LoaderCircle className="h-4 w-4 animate-spin" />}Pilih file</button>
+    {!stagedFile ? <><input ref={inputRef} type="file" accept={accept} className="sr-only" onChange={(event) => receive(event.target.files?.[0])} /><UploadCloud className="mx-auto h-7 w-7 text-blue-600" /><p className="mt-3 text-sm font-semibold text-slate-800">Tarik file ke sini atau pilih dari perangkat</p><p className="mt-1 text-xs text-slate-500">PDF, DOCX, XLSX, JPG, PNG. Maksimal 15 MB.</p><button type="button" onClick={() => inputRef.current?.click()} disabled={pending} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"><UploadCloud className="h-4 w-4" />Pilih file</button></> : <div className="text-left"><div className="flex items-start gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600"><PreviewIcon file={stagedFile} /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-900">{stagedFile.name}</p><div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-500"><span>{formatFileSize(stagedFile.size)}</span><span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold uppercase">{fileTypeLabel(stagedFile)}</span></div></div></div>{previewUrl && stagedFile.type.startsWith("image/") && <Image src={previewUrl} alt={`Preview ${stagedFile.name}`} width={800} height={400} unoptimized className="mt-4 max-h-52 w-full rounded-lg border border-slate-200 object-contain" />}{previewUrl && stagedFile.type === "application/pdf" && <iframe title={`Preview ${stagedFile.name}`} src={previewUrl} className="mt-4 h-52 w-full rounded-lg border border-slate-200" /> }<div className="mt-4 flex flex-wrap justify-end gap-2"><button type="button" onClick={clearStaged} disabled={submitting || pending} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Ganti / Batalkan</button><button type="button" onClick={confirmUpload} disabled={submitting || pending} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">{(submitting || pending) && <LoaderCircle className="h-4 w-4 animate-spin" />}Kirim ke Google Drive</button></div></div>}
+    {submission && ["SUBMITTED", "REJECTED"].includes(submission.status) && <div className="mt-4 border-t border-slate-200 pt-4"><SubmissionDeleteButton submissionId={submission.id} onDeleted={onDeleted} /></div>}
   </div>;
 }
+
+function PreviewIcon({ file }: { file: File }) { if (file.type.startsWith("image/")) return <ImageIcon className="h-5 w-5" />; if (file.type === "application/pdf" || file.type.includes("word")) return <FileText className="h-5 w-5" />; if (file.type.includes("sheet") || file.type.includes("excel")) return <FileSpreadsheet className="h-5 w-5" />; return <FileType2 className="h-5 w-5" />; }
+function fileTypeLabel(file: File) { if (file.type === "application/pdf") return "PDF"; if (file.type.includes("word")) return "Word"; if (file.type.includes("sheet") || file.type.includes("excel")) return "Excel"; if (file.type.startsWith("image/")) return file.type.split("/")[1].toUpperCase(); return "Dokumen"; }
+function formatFileSize(size: number) { return size >= 1024 * 1024 ? `${(size / (1024 * 1024)).toFixed(2)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`; }
+
+export function SubmissionDeleteButton({ submissionId, onDeleted }: { submissionId: string; onDeleted?: () => void }) { const [open, setOpen] = useState(false); const [pending, setPending] = useState(false); async function remove() { setPending(true); try { await requestJson(`/api/submissions/${submissionId}`, { method: "DELETE" }); toast.success("Dokumen berhasil dihapus dari sistem dan Google Drive."); setOpen(false); onDeleted?.(); } catch (error) { toast.error(error instanceof Error ? error.message : "Dokumen gagal dihapus."); } finally { setPending(false); } } return <>{open && <ConfirmDialog title="Hapus Dokumen Ini?" message="File akan dihapus secara permanen dari sistem dan Google Drive." confirmLabel="Hapus" onCancel={() => setOpen(false)} onConfirm={remove} pending={pending} />}<button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-rose-600 hover:text-rose-700"><Trash2 className="h-4 w-4" />Hapus</button></>; }
 
 export function FormActions({ pending, onCancel }: { pending?: boolean; onCancel: () => void }) { return <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onCancel} disabled={pending} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Batal</button><button type="submit" disabled={pending} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{pending && <LoaderCircle className="h-4 w-4 animate-spin" />}Simpan</button></div>; }
