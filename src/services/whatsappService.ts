@@ -185,7 +185,7 @@ export function buildReminderMessage(input: { recipientName: string; scheduleTit
   return [
     `Yth. ${input.recipientName},`,
     "",
-    "Ini adalah pengingat resmi dari Sistem Informasi Monitoring, Evaluasi dan Reminder PSS-EPSS Kota Pangkal Pinang.",
+    "Ini adalah pengingat resmi dari SIMON-EPSS (Sistem Informasi Monitoring & Evaluasi PSS-EPSS Kota Pangkal Pinang).",
     `Kegiatan: ${input.scheduleTitle}`,
     `Batas waktu: ${deadline}`,
     `Dokumen yang belum lengkap: ${input.incompleteDocuments.join(", ")}.`,

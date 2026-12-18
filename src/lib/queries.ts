@@ -22,6 +22,69 @@ export function completionForRequirements(
   return { completed, total, percent: total ? Math.round((completed / total) * 100) : 0 };
 }
 
+const executiveDomainNames = [
+  { key: "Prinsip Satu Data Indonesia", label: "Satu Data Indonesia" },
+  { key: "Kualitas Data Statistik", label: "Kualitas Data Statistik" },
+  { key: "Proses Bisnis Statistik", label: "Proses Bisnis Statistik" },
+  { key: "Kelembagaan Statistik", label: "Kelembagaan Statistik" },
+  { key: "Sistem Statistik Nasional", label: "Sistem Statistik Nasional" },
+] as const;
+
+export type ExecutiveViewData = {
+  year: number;
+  activeSchedules: number;
+  reminderDays: number[];
+  completedRequiredDocs: number;
+  totalRequiredDocs: number;
+  progress: number;
+  systemActive: boolean;
+  domains: Array<{ name: string; completed: number; total: number; percent: number }>;
+};
+
+export async function getExecutiveViewData(): Promise<ExecutiveViewData> {
+  const empty: ExecutiveViewData = {
+    year: 2027,
+    activeSchedules: 0,
+    reminderDays: [],
+    completedRequiredDocs: 0,
+    totalRequiredDocs: 0,
+    progress: 0,
+    systemActive: false,
+    domains: executiveDomainNames.map(({ label: name }) => ({ name, completed: 0, total: 0, percent: 0 })),
+  };
+
+  try {
+    const schedules = await prisma.schedule.findMany({
+      where: { status: ScheduleStatus.ACTIVE },
+      select: {
+        year: true,
+        reminderDays: true,
+        domain: { select: { name: true } },
+        requirements: {
+          where: { required: true },
+          select: { submissions: { select: { status: true } } },
+        },
+      },
+    });
+    const totals = schedules.reduce((result, schedule) => {
+      const completion = completionForRequirements(schedule.requirements);
+      result.completed += completion.completed;
+      result.total += completion.total;
+      return result;
+    }, { completed: 0, total: 0 });
+    const yearCounts = schedules.reduce((counts, schedule) => counts.set(schedule.year, (counts.get(schedule.year) ?? 0) + 1), new Map<number, number>());
+    const year = [...yearCounts.entries()].sort((a, b) => b[1] - a[1] || (a[0] === 2027 ? -1 : b[0] === 2027 ? 1 : b[0] - a[0]))[0]?.[0] ?? 2027;
+    const reminderDays = [...new Set(schedules.flatMap((schedule) => Array.isArray(schedule.reminderDays) ? schedule.reminderDays.filter((day): day is number => typeof day === "number" && day >= 0) : []))].sort((a, b) => b - a);
+    const domains = executiveDomainNames.map(({ key, label: name }) => {
+      const requirements = schedules.filter((schedule) => schedule.domain?.name === key).flatMap((schedule) => schedule.requirements);
+      return { name, ...completionForRequirements(requirements) };
+    });
+    return { year, activeSchedules: schedules.length, reminderDays, completedRequiredDocs: totals.completed, totalRequiredDocs: totals.total, progress: totals.total ? Math.round((totals.completed / totals.total) * 100) : 0, systemActive: schedules.length > 0, domains };
+  } catch {
+    return empty;
+  }
+}
+
 export async function getDomains() {
   return prisma.epssDomain.findMany({ orderBy: { sortOrder: "asc" } });
 }

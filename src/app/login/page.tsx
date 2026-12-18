@@ -28,7 +28,7 @@ export default async function LoginPage() {
               S
             </span>
             <span>
-              <strong className="block tracking-tight">SIPSS-EPSS</strong>
+              <strong className="block tracking-tight">SIMON-EPSS</strong>
               <small className="block text-xs text-slate-400">
                 Kota Pangkal Pinang
               </small>
@@ -71,7 +71,7 @@ export default async function LoginPage() {
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#0B1120] text-xs font-bold text-white">
               S
             </span>
-            SIPSS-EPSS
+            SIMON-EPSS
           </Link>
         </div>
         <div className="flex flex-1 items-center justify-center px-6 pb-12 sm:px-10 lg:px-14 lg:pb-20">
@@ -85,7 +85,7 @@ export default async function LoginPage() {
                 Masuk ke Portal
               </h2>
               <p className="mt-3 max-w-sm text-sm leading-6 text-slate-500">
-                Gunakan akun instansi Anda untuk mengakses dashboard SIPSS-EPSS.
+                Gunakan akun instansi Anda untuk mengakses dashboard SIMON-EPSS.
               </p>
             </div>
             <LoginForm />

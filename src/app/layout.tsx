@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SIPSS-EPSS Kota Pangkal Pinang",
-  description: "Sistem Informasi Monitoring, Evaluasi dan Reminder PSS-EPSS Kota Pangkal Pinang.",
+  title: "SIMON-EPSS — Sistem Informasi Monitoring & Evaluasi PSS-EPSS Kota Pangkal Pinang",
+  description: "Sistem Informasi Monitoring & Evaluasi PSS-EPSS Kota Pangkal Pinang.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
