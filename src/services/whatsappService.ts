@@ -167,8 +167,21 @@ export async function sendWhatsAppBroadcast(input: { scheduleId: string; recipie
   return results;
 }
 
-export function buildReminderMessage(input: { recipientName: string; scheduleTitle: string; deadline: Date; incompleteDocuments: string[] }) {
+function getReminderBaseUrl() {
+  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configuredUrl) return configuredUrl.replace(/\/$/, "");
+  if (process.env.NODE_ENV === "development") return "http://localhost:3000";
+  throw new Error("NEXT_PUBLIC_APP_URL belum dikonfigurasi.");
+}
+
+function getReminderDashboardUrl(targetRole: string) {
+  const path = targetRole === "DISKOMINFO" ? "/diskominfo" : targetRole === "BAPPERIDA" ? "/bapperida" : targetRole === "LOKUS_PRIORITAS" ? "/lokus" : "/login";
+  return `${getReminderBaseUrl()}${path}`;
+}
+
+export function buildReminderMessage(input: { recipientName: string; scheduleTitle: string; deadline: Date; incompleteDocuments: string[]; targetRole: string }) {
   const deadline = input.deadline.toLocaleDateString("id-ID", { dateStyle: "long", timeZone: "Asia/Jakarta" });
+  const directUrl = getReminderDashboardUrl(input.targetRole);
   return [
     `Yth. ${input.recipientName},`,
     "",
@@ -176,7 +189,8 @@ export function buildReminderMessage(input: { recipientName: string; scheduleTit
     `Kegiatan: ${input.scheduleTitle}`,
     `Batas waktu: ${deadline}`,
     `Dokumen yang belum lengkap: ${input.incompleteDocuments.join(", ")}.`,
-    "Mohon melengkapi dokumen melalui sistem sebelum batas waktu tersebut.",
+    "Mohon melengkapi dokumen melalui tautan berikut sebelum batas waktu tersebut:",
+    directUrl,
     "Terima kasih.",
   ].join("\n");
 }

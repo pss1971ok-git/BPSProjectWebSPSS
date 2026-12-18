@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
       continue;
     }
 
-    const message = buildReminderMessage({ recipientName: "Bapak/Ibu", scheduleTitle: schedule.title, deadline: schedule.deadline, incompleteDocuments });
+    const message = buildReminderMessage({ recipientName: "Bapak/Ibu", scheduleTitle: schedule.title, deadline: schedule.deadline, incompleteDocuments, targetRole: schedule.targetRole });
     const results = await sendWhatsAppBroadcast({ scheduleId: schedule.id, recipients: readiness.recipients, message });
     dispatched.push({ scheduleId: schedule.id, sent: results.filter((result) => result.status === NotificationStatus.SENT).length, failed: results.filter((result) => result.status === NotificationStatus.FAILED).length });
   }
