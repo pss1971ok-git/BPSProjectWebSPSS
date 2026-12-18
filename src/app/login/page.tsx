@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import LoginForm from "@/components/login-form";
 import { getSession, roleDashboard } from "@/lib/auth";
+import Image from "next/image";
 
 export const instant = false;
 
@@ -24,8 +25,15 @@ export default async function LoginPage() {
             href="/"
             className="group flex w-fit items-center gap-3 rounded-xl outline-none transition hover:opacity-80 focus-visible:ring-2 focus-visible:ring-blue-300"
           >
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-sm font-bold shadow-lg shadow-blue-950/50 transition group-hover:bg-blue-500">
-              S
+            <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white shadow-lg shadow-blue-950/50 transition group-hover:scale-105">
+              <Image
+                src="/images/logo-bps.jpeg"
+                alt="Logo SIMON-EPSS"
+                width={40}
+                height={40}
+                className="h-full w-full object-contain p-1"
+                priority
+              />
             </span>
             <span>
               <strong className="block tracking-tight">SIMON-EPSS</strong>

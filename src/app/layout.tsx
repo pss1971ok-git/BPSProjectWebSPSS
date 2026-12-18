@@ -15,17 +15,28 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SIMON-EPSS — Sistem Informasi Monitoring & Evaluasi PSS-EPSS Kota Pangkal Pinang",
-  description: "Sistem Informasi Monitoring & Evaluasi PSS-EPSS Kota Pangkal Pinang.",
+  title:
+    "SIMON-EPSS — Sistem Informasi Monitoring & Evaluasi PSS-EPSS Kota Pangkal Pinang",
+  description:
+    "Sistem Informasi Monitoring & Evaluasi PSS-EPSS Kota Pangkal Pinang.",
+  icons: {
+    icon: "/images/icon-bps.png",
+    apple: "/images/icon-bps.png",
+  },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: ReactNode }>) {
   return (
     <html
       lang="id"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}<Toaster position="top-right" richColors /></body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <Toaster position="top-right" richColors />
+      </body>
     </html>
   );
 }
